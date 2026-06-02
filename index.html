@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassPulse — Live Student Response</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f; --surface: #16161a; --card: #1e1e24;
+    --border: #2a2a35; --accent: #f0c040; --accent2: #4ff0b0;
+    --accent3: #f05070; --text: #f0f0f5; --muted: #7070a0; --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 28px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.3rem; color: var(--accent); cursor: pointer; user-select: none; }
+  .logo span { color: var(--text); }
+  .tab-row { display: flex; gap: 6px; align-items: center; }
+  .tab {
+    padding: 7px 18px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all .2s;
+  }
+  .tab.active, .tab:hover { background: var(--accent); color: #0d0d0f; border-color: var(--accent); font-weight: 700; }
+  .tab.presenter-tab { border-color: #f0c04066; color: var(--accent); }
+
+  .view { display: none; padding: 32px 28px; max-width: 860px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .section-label { font-family: 'Syne', sans-serif; font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; }
+
+  label { display: block; font-size: 0.82rem; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+  input[type=text], input[type=password], textarea {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 9px; color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem; padding: 11px 14px; outline: none; transition: border .2s;
+  }
+  input[type=text]:focus, input[type=password]:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .option-row { display: flex; align-items: center; gap: 8px; }
+  .option-letter { width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+  .opt-A { background: #f0c04022; color: var(--accent); }
+  .opt-B { background: #4ff0b022; color: var(--accent2); }
+  .opt-C { background: #f0507022; color: var(--accent3); }
+  .opt-D { background: #a080f022; color: #a080f0; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 9px; border: none; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: var(--accent); color: #0d0d0f; }
+  .btn-primary:hover { background: #f5d060; transform: translateY(-1px); }
+  .btn-success { background: var(--accent2); color: #0d0d0f; }
+  .btn-success:hover { background: #6fffc0; transform: translateY(-1px); }
+  .btn-danger { background: #f0507022; color: var(--accent3); border: 1px solid var(--accent3); }
+  .btn-danger:hover { background: var(--accent3); color: #fff; }
+  .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* PIN MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: #0d0d0fcc; backdrop-filter: blur(6px); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 36px 32px; width: 100%; max-width: 360px; text-align: center; animation: popIn .25s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-icon { font-size: 2.4rem; margin-bottom: 14px; }
+  .modal-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.25rem; margin-bottom: 6px; }
+  .modal-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 22px; }
+  .pin-dots { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
+  .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); transition: all .15s; }
+  .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .key-btn { padding: 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; cursor: pointer; transition: all .12s; }
+  .key-btn:hover { background: var(--border); }
+  .key-btn:active { transform: scale(0.93); }
+  .key-btn.del { font-size: 0.9rem; color: var(--muted); }
+  .pin-error { color: var(--accent3); font-size: 0.82rem; min-height: 18px; margin-bottom: 8px; }
+  .modal-cancel { background: none; border: none; color: var(--muted); font-size: 0.85rem; cursor: pointer; font-family: 'DM Sans', sans-serif; margin-top: 4px; }
+  .modal-cancel:hover { color: var(--text); }
+
+  .presenter-badge { display: none; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: #f0c04022; color: var(--accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .presenter-badge.visible { display: inline-flex; }
+  .lock-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; padding: 2px 6px; transition: color .15s; }
+  .lock-btn:hover { color: var(--accent3); }
+
+  /* ROOM CODE DISPLAY */
+  .room-code-box {
+    background: var(--surface); border: 2px dashed var(--accent); border-radius: 14px;
+    padding: 18px 24px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .room-code-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-family: 'Syne', sans-serif; margin-bottom: 4px; }
+  .room-code-number { font-family: 'Syne', sans-serif; font-size: 2.5rem; font-weight: 800; color: var(--accent); letter-spacing: 8px; }
+  .room-code-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+  /* RESULTS */
+  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .question-display { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; line-height: 1.35; margin-bottom: 6px; }
+  .vote-count { font-size: 0.85rem; color: var(--muted); }
+  .vote-count span { color: var(--accent); font-weight: 700; }
+  .bar-wrap { margin-bottom: 14px; }
+  .bar-label-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .bar-letter-text { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+  .bar-pct { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; }
+  .bar-track { height: 34px; background: var(--surface); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 7px; transition: width 0.6s cubic-bezier(.34,1.56,.64,1); display: flex; align-items: center; padding-left: 12px; font-size: 0.78rem; font-weight: 600; color: #0d0d0f; }
+  .badge-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: #f0507022; color: var(--accent3); font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent3); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.4; transform:scale(0.7); } }
+  .badge-closed { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: var(--surface); color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; border: 1px solid var(--border); }
+  .bar-wrap.correct .bar-track { border-color: var(--accent2); }
+  .bar-wrap.correct .bar-label-row .bar-letter-text { color: var(--accent2); }
+  .tag-correct { font-size: 0.7rem; padding: 2px 8px; border-radius: 20px; background: #4ff0b022; color: var(--accent2); font-weight: 700; }
+
+  /* hidden results overlay */
+  .hidden-results {
+    background: var(--card); border: 2px dashed var(--border);
+    border-radius: 14px; padding: 40px; text-align: center; margin-bottom: 20px;
+  }
+  .hidden-results-icon { font-size: 2.5rem; margin-bottom: 12px; }
+  .hidden-results-text { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; margin-bottom: 6px; }
+  .hidden-results-sub { color: var(--muted); font-size: 0.85rem; }
+
+  /* STUDENT */
+  .student-join { text-align: center; padding: 40px 0 20px; }
+  .big-heading { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; margin-bottom: 10px; }
+  .sub { color: var(--muted); font-size: 0.95rem; margin-bottom: 28px; }
+  .name-input-wrap { display: flex; gap: 10px; max-width: 420px; margin: 0 auto 16px; }
+  .code-input-wrap { display: flex; gap: 10px; max-width: 420px; margin: 0 auto 28px; }
+
+  .waiting { text-align: center; padding: 60px 0; }
+  .waiting-icon { font-size: 3rem; margin-bottom: 16px; animation: float 2.5s ease-in-out infinite; }
+  @keyframes float { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-10px); } }
+
+  .q-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 28px 24px; margin-bottom: 20px; }
+  .q-text { font-family: 'Syne', sans-serif; font-size: 1.25rem; font-weight: 700; margin-bottom: 22px; line-height: 1.4; }
+  .choice-btn { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--surface); border: 2px solid var(--border); border-radius: 11px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 1rem; font-weight: 500; cursor: pointer; margin-bottom: 10px; transition: all .18s; text-align: left; }
+  .choice-btn:hover:not(:disabled) { border-color: var(--accent); background: #f0c04011; transform: translateX(4px); }
+  .choice-btn.selected { border-color: var(--accent); background: #f0c04018; color: var(--accent); font-weight: 700; }
+  .choice-btn:disabled { cursor: default; opacity: 0.75; }
+
+  .voted-msg { text-align: center; padding: 32px; font-family: 'Syne', sans-serif; font-size: 1.1rem; color: var(--accent2); }
+  .voted-msg .check { font-size: 2.5rem; margin-bottom: 10px; }
+
+  /* RESULTS REVEALED on student side */
+  .revealed-card { background: var(--card); border: 1px solid var(--accent2); border-radius: 18px; padding: 24px; margin-top: 16px; }
+  .revealed-title { font-family: 'Syne', sans-serif; font-size: 0.75rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent2); margin-bottom: 14px; }
+
+  /* HISTORY */
+  .history-item { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .hi-q { font-weight: 600; font-size: 0.92rem; margin-bottom: 4px; }
+  .hi-meta { font-size: 0.78rem; color: var(--muted); }
+  .hi-votes { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; color: var(--accent); white-space: nowrap; }
+  .empty-state { text-align: center; padding: 60px 0; color: var(--muted); font-size: 0.95rem; }
+
+  /* SAMPLES */
+  .sample-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s; }
+  .sample-item:hover { border-color: var(--accent); }
+  .sample-num { font-size: 0.72rem; color: var(--muted); font-family: 'Syne', sans-serif; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .sample-q { font-size: 0.9rem; font-weight: 500; margin-bottom: 8px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--accent); color: #0d0d0f; padding: 10px 22px; border-radius: 30px; font-weight: 700; font-size: 0.88rem; z-index: 999; transition: transform .3s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* syncing indicator */
+  .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); margin-right: 6px; animation: pulse 1.5s infinite; }
+</style>
+</head>
+<body>
+
+<!-- PIN MODAL -->
+<div class="modal-overlay" id="pin-modal">
+  <div class="modal">
+    <div class="modal-icon">🔐</div>
+    <div class="modal-title">Presenter Access</div>
+    <div class="modal-sub">Enter your PIN to unlock presenter controls</div>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="dot-0"></div>
+      <div class="pin-dot" id="dot-1"></div>
+      <div class="pin-dot" id="dot-2"></div>
+      <div class="pin-dot" id="dot-3"></div>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+    <div class="pin-keypad">
+      <button class="key-btn" onclick="pinKey('1')">1</button>
+      <button class="key-btn" onclick="pinKey('2')">2</button>
+      <button class="key-btn" onclick="pinKey('3')">3</button>
+      <button class="key-btn" onclick="pinKey('4')">4</button>
+      <button class="key-btn" onclick="pinKey('5')">5</button>
+      <button class="key-btn" onclick="pinKey('6')">6</button>
+      <button class="key-btn" onclick="pinKey('7')">7</button>
+      <button class="key-btn" onclick="pinKey('8')">8</button>
+      <button class="key-btn" onclick="pinKey('9')">9</button>
+      <button class="key-btn del" onclick="pinKey('clear')">CLR</button>
+      <button class="key-btn" onclick="pinKey('0')">0</button>
+      <button class="key-btn del" onclick="pinKey('del')">⌫</button>
+    </div>
+    <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<nav class="nav">
+  <div class="logo" onclick="logoTap()">Class<span>Pulse</span></div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="presenter-badge" id="presenter-badge">
+      🎓 Presenter
+      <button class="lock-btn" onclick="lockPresenter()" title="Lock presenter mode">🔒</button>
+    </div>
+    <div class="tab-row">
+      <button class="tab active" id="tab-student" onclick="switchTab('student')">📱 Student</button>
+      <button class="tab presenter-tab" id="tab-presenter" style="display:none" onclick="switchTab('presenter')">📋 Presenter</button>
+      <button class="tab presenter-tab" id="tab-history" style="display:none" onclick="switchTab('history')">📊 History</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ════════ PRESENTER VIEW ════════ -->
+<div class="view" id="view-presenter">
+
+  <!-- Room code display -->
+  <div class="room-code-box" id="room-code-box">
+    <div>
+      <div class="room-code-label">Room Code — share with students</div>
+      <div class="room-code-number" id="room-code-display">----</div>
+      <div class="room-code-hint">Students enter this code when joining</div>
+    </div>
+    <button class="btn btn-ghost" onclick="regenerateCode()" style="white-space:nowrap">🔄 New Code</button>
+  </div>
+
+  <div id="build-panel">
+    <p class="section-label">Create a Question</p>
+    <div class="card">
+      <label>Question</label>
+      <textarea id="q-text" placeholder="e.g. What is the powerhouse of the cell?"></textarea>
+      <div style="height:16px"></div>
+      <label>Answer Choices</label>
+      <div class="options-grid">
+        <div class="option-row"><div class="option-letter opt-A">A</div><input type="text" id="opt-a" placeholder="Choice A"></div>
+        <div class="option-row"><div class="option-letter opt-B">B</div><input type="text" id="opt-b" placeholder="Choice B"></div>
+        <div class="option-row"><div class="option-letter opt-C">C</div><input type="text" id="opt-c" placeholder="Choice C (optional)"></div>
+        <div class="option-row"><div class="option-letter opt-D">D</div><input type="text" id="opt-d" placeholder="Choice D (optional)"></div>
+      </div>
+      <div style="height:16px"></div>
+      <label>Correct Answer (optional)</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost" id="ca-none" onclick="setCorrect(null)" style="padding:6px 14px;font-size:0.82rem">None</button>
+        <button class="btn btn-ghost" id="ca-A" onclick="setCorrect('A')" style="padding:6px 14px;font-size:0.82rem">A</button>
+        <button class="btn btn-ghost" id="ca-B" onclick="setCorrect('B')" style="padding:6px 14px;font-size:0.82rem">B</button>
+        <button class="btn btn-ghost" id="ca-C" onclick="setCorrect('C')" style="padding:6px 14px;font-size:0.82rem">C</button>
+        <button class="btn btn-ghost" id="ca-D" onclick="setCorrect('D')" style="padding:6px 14px;font-size:0.82rem">D</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="launchQuestion()">▶ Launch Question</button>
+      <button class="btn btn-ghost" onclick="toggleSamples()">📚 Sample Questions</button>
+    </div>
+
+    <div id="samples-panel" style="display:none;margin-top:18px">
+      <p class="section-label">Sample Questions — click to load</p>
+      <div id="samples-list"></div>
+    </div>
+  </div>
+
+  <!-- Live panel -->
+  <div id="live-panel" style="display:none">
+    <div class="results-header">
+      <div>
+        <p class="section-label">Live Question</p>
+        <div class="question-display" id="live-q-text"></div>
+        <p class="vote-count"><span class="sync-dot"></span>Responses: <span id="vote-total">0</span></p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px">
+        <div class="badge-live" id="status-badge"><div class="pulse-dot"></div> LIVE</div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="close-btn" onclick="closeQuestion()">⏹ Close</button>
+          <button class="btn btn-danger" onclick="clearQuestion()">✕ New Question</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden / Revealed toggle -->
+    <div id="hidden-results-panel" class="hidden-results">
+      <div class="hidden-results-icon">🙈</div>
+      <div class="hidden-results-text">Results are hidden from students</div>
+      <div class="hidden-results-sub" style="margin-bottom:18px">Click reveal when everyone has answered</div>
+      <button class="btn btn-success" onclick="revealResults()">👁 Reveal Results</button>
+    </div>
+
+    <div id="bars-container" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ════════ STUDENT VIEW ════════ -->
+<div class="view active" id="view-student">
+
+  <div id="student-join-panel" class="student-join">
+    <div class="big-heading">Join the class 👋</div>
+    <p class="sub">Enter your name and the room code from your instructor</p>
+    <div class="name-input-wrap">
+      <input type="text" id="student-name" placeholder="Your name…" style="flex:1">
+    </div>
+    <div class="code-input-wrap">
+      <input type="text" id="student-code" placeholder="Room code (e.g. 4821)" maxlength="4" style="flex:1;text-align:center;font-family:'Syne',sans-serif;font-size:1.5rem;letter-spacing:8px;font-weight:800">
+      <button class="btn btn-primary" onclick="joinClass()">Join</button>
+    </div>
+  </div>
+
+  <div id="student-waiting" style="display:none" class="waiting">
+    <div class="waiting-icon">📡</div>
+    <p style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;margin-bottom:8px">Waiting for a question…</p>
+    <p style="color:var(--muted);font-size:0.88rem">Your instructor will launch the next question shortly.</p>
+  </div>
+
+  <div id="student-question" style="display:none">
+    <div class="q-card">
+      <div class="q-text" id="s-q-text"></div>
+      <div id="s-choices"></div>
+    </div>
+  </div>
+
+  <div id="student-voted" style="display:none">
+    <div class="voted-msg">
+      <div class="check">✅</div>
+      <div>Response recorded!</div>
+      <p style="color:var(--muted);font-size:0.85rem;margin-top:8px">Waiting for instructor to reveal results…</p>
+    </div>
+    <div id="student-revealed" style="display:none" class="revealed-card">
+      <div class="revealed-title">📊 Results Revealed</div>
+      <div id="student-bars"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════ HISTORY VIEW ════════ -->
+<div class="view" id="view-history">
+  <p class="section-label">Past Questions</p>
+  <div id="history-list"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════
+//  CONFIG
+// ════════════════════════════════
+const PRESENTER_PIN = '1234'; // ← change to your preferred PIN
+const STORAGE_KEY   = 'classpulse_session';
+const POLL_INTERVAL = 2000; // check for updates every 2 seconds
+
+// ════════════════════════════════
+//  COLORS
+// ════════════════════════════════
+const COLORS = { A:'#f0c040', B:'#4ff0b0', C:'#f05070', D:'#a080f0' };
+
+// ════════════════════════════════
+//  SHARED STATE via localStorage
+//  (works across tabs on same device;
+//   on same-network devices use the
+//   room code to match sessions)
+// ════════════════════════════════
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
+}
+function setSession(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function clearSession() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+// ════════════════════════════════
+//  ROOM CODE
+// ════════════════════════════════
+let currentRoomCode = null;
+
+function generateCode() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function regenerateCode() {
+  currentRoomCode = generateCode();
+  document.getElementById('room-code-display').textContent = currentRoomCode;
+  // reset session with new code
+  setSession({ roomCode: currentRoomCode, question: null, votes: {}, revealed: false, open: false });
+  toast('New room code generated!');
+}
+
+// ════════════════════════════════
+//  APP STATE
+// ════════════════════════════════
+let presenterUnlocked = false;
+let correctAnswer = null;
+let pollTimer = null;
+let studentName = null;
+let studentCode = null;
+let studentVoted = false;
+let studentAnswer = null;
+let samplesVisible = false;
+let history = [];
+
+// ════════════════════════════════
+//  LOGO TAP (3×) to open PIN
+// ════════════════════════════════
+let logoTaps = 0, logoTimer;
+function logoTap() {
+  logoTaps++;
+  clearTimeout(logoTimer);
+  logoTimer = setTimeout(() => logoTaps = 0, 600);
+  if (logoTaps >= 3) { logoTaps = 0; if (!presenterUnlocked) openModal(); }
+}
+
+// ════════════════════════════════
+//  PIN MODAL
+// ════════════════════════════════
+let pinEntry = '';
+function openModal() { pinEntry=''; updateDots(); document.getElementById('pin-error').textContent=''; document.getElementById('pin-modal').classList.add('open'); }
+function closeModal() { document.getElementById('pin-modal').classList.remove('open'); pinEntry=''; updateDots(); }
+function pinKey(k) {
+  if(k==='del') pinEntry=pinEntry.slice(0,-1);
+  else if(k==='clear') pinEntry='';
+  else if(pinEntry.length<4) pinEntry+=k;
+  updateDots(); document.getElementById('pin-error').textContent='';
+  if(pinEntry.length===4) setTimeout(checkPin,120);
+}
+function updateDots() { for(let i=0;i<4;i++) document.getElementById('dot-'+i).classList.toggle('filled',i<pinEntry.length); }
+function checkPin() {
+  if(pinEntry===PRESENTER_PIN) { closeModal(); unlockPresenter(); }
+  else { pinEntry=''; updateDots(); document.getElementById('pin-error').textContent='Incorrect PIN. Try again.'; }
+}
+
+// ════════════════════════════════
+//  PRESENTER LOCK/UNLOCK
+// ════════════════════════════════
+function unlockPresenter() {
+  presenterUnlocked = true;
+  document.getElementById('tab-presenter').style.display='';
+  document.getElementById('tab-history').style.display='';
+  document.getElementById('presenter-badge').classList.add('visible');
+  // init room code if not set
+  if(!currentRoomCode) {
+    currentRoomCode = generateCode();
+    document.getElementById('room-code-display').textContent = currentRoomCode;
+    const s = getSession();
+    if(!s.roomCode) setSession({ roomCode: currentRoomCode, question: null, votes: {}, revealed: false, open: false });
+    else { currentRoomCode = s.roomCode; document.getElementById('room-code-display').textContent = currentRoomCode; }
+  }
+  switchTab('presenter');
+  toast('Presenter mode unlocked 🎓');
+}
+
+function lockPresenter() {
+  presenterUnlocked = false;
+  document.getElementById('tab-presenter').style.display='none';
+  document.getElementById('tab-history').style.display='none';
+  document.getElementById('presenter-badge').classList.remove('visible');
+  switchTab('student');
+  toast('Presenter mode locked 🔒');
+}
+
+// ════════════════════════════════
+//  TABS
+// ════════════════════════════════
+function switchTab(tab) {
+  ['student','presenter','history'].forEach(t => { const b=document.getElementById('tab-'+t); if(b) b.classList.toggle('active',t===tab); });
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  if(tab==='student') { startStudentPolling(); refreshStudentView(); }
+  else stopStudentPolling();
+  if(tab==='history') renderHistory();
+  if(tab==='presenter') refreshPresenterLivePanel();
+}
+
+// ════════════════════════════════
+//  CORRECT ANSWER SELECTOR
+// ════════════════════════════════
+function setCorrect(val) {
+  correctAnswer = val;
+  ['none','A','B','C','D'].forEach(k => {
+    const b=document.getElementById('ca-'+k); if(!b) return;
+    const active=(val===null&&k==='none')||(val===k);
+    b.style.background=active?'var(--accent)':'';
+    b.style.color=active?'#0d0d0f':'';
+  });
+}
+setCorrect(null);
+
+// ════════════════════════════════
+//  LAUNCH QUESTION
+// ════════════════════════════════
+function launchQuestion() {
+  const text = document.getElementById('q-text').value.trim();
+  if(!text){ toast('Please enter a question.'); return; }
+  const letters=['A','B','C','D'], ids=['opt-a','opt-b','opt-c','opt-d'];
+  const options=[]; const votes={};
+  letters.forEach((l,i)=>{ const v=document.getElementById(ids[i]).value.trim(); if(v){ options.push({letter:l,text:v}); votes[l]=0; } });
+  if(options.length<2){ toast('Please add at least 2 choices.'); return; }
+
+  const session = { roomCode: currentRoomCode, question: { text, options, correctAnswer }, votes, revealed: false, open: true };
+  setSession(session);
+
+  document.getElementById('build-panel').style.display='none';
+  document.getElementById('live-panel').style.display='block';
+  document.getElementById('live-q-text').textContent=text;
+  document.getElementById('vote-total').textContent='0';
+  document.getElementById('hidden-results-panel').style.display='block';
+  document.getElementById('bars-container').style.display='none';
+
+  // reset status badge
+  const badge = document.getElementById('status-badge');
+  badge.className='badge-live';
+  badge.innerHTML='<div class="pulse-dot"></div> LIVE';
+  document.getElementById('close-btn').style.display='';
+
+  toast('Question is live! Students can now answer.');
+  startPresenterPolling();
+}
+
+// ════════════════════════════════
+//  REVEAL RESULTS
+// ════════════════════════════════
+function revealResults() {
+  const s = getSession();
+  s.revealed = true;
+  setSession(s);
+  document.getElementById('hidden-results-panel').style.display='none';
+  document.getElementById('bars-container').style.display='block';
+  renderBars();
+  toast('Results revealed to everyone!');
+}
+
+// ════════════════════════════════
+//  CLOSE QUESTION (stop accepting)
+// ════════════════════════════════
+function closeQuestion() {
+  const s = getSession(); s.open=false; setSession(s);
+  document.getElementById('status-badge').outerHTML='<div class="badge-closed" id="status-badge">⏹ CLOSED</div>';
+  document.getElementById('close-btn').style.display='none';
+  toast('Question closed. No more responses.');
+}
+
+// ════════════════════════════════
+//  CLEAR / NEW QUESTION
+// ════════════════════════════════
+function clearQuestion() {
+  const s = getSession();
+  if(s.question) {
+    const total = Object.values(s.votes||{}).reduce((a,b)=>a+b,0);
+    history.unshift({ ...s.question, votes: s.votes, total, timestamp: new Date().toLocaleTimeString() });
+  }
+  // reset session keeping room code
+  setSession({ roomCode: currentRoomCode, question: null, votes: {}, revealed: false, open: false });
+  stopPresenterPolling();
+
+  document.getElementById('q-text').value='';
+  ['opt-a','opt-b','opt-c','opt-d'].forEach(id=>document.getElementById(id).value='');
+  setCorrect(null);
+  document.getElementById('build-panel').style.display='block';
+  document.getElementById('live-panel').style.display='none';
+  toast('Ready for next question.');
+}
+
+// ════════════════════════════════
+//  RENDER BARS (presenter)
+// ════════════════════════════════
+function renderBars() {
+  const s = getSession(); if(!s.question) return;
+  const votes = s.votes||{};
+  const total = Object.values(votes).reduce((a,b)=>a+b,0);
+  document.getElementById('vote-total').textContent=total;
+  const container=document.getElementById('bars-container');
+  container.innerHTML='';
+  s.question.options.forEach(opt=>{
+    const count=votes[opt.letter]||0, pct=total>0?Math.round((count/total)*100):0;
+    const isCorrect=s.question.correctAnswer===opt.letter, color=COLORS[opt.letter];
+    const wrap=document.createElement('div');
+    wrap.className='bar-wrap'+(isCorrect?' correct':'');
+    wrap.innerHTML=`
+      <div class="bar-label-row">
+        <div class="bar-letter-text">
+          <div class="option-letter opt-${opt.letter}" style="width:26px;height:26px;font-size:0.78rem">${opt.letter}</div>
+          <span>${opt.text}</span>
+          ${isCorrect?'<span class="tag-correct">✓ Correct</span>':''}
+        </div>
+        <div class="bar-pct" style="color:${color}">${pct}%</div>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${color}">${count>0?count+' vote'+(count>1?'s':''):''}</div>
+      </div>`;
+    container.appendChild(wrap);
+  });
+}
+
+// ════════════════════════════════
+//  PRESENTER POLLING
+// ════════════════════════════════
+let presenterPollTimer=null;
+function startPresenterPolling() {
+  stopPresenterPolling();
+  presenterPollTimer=setInterval(()=>{ if(document.getElementById('bars-container').style.display!=='none') renderBars(); const s=getSession(); document.getElementById('vote-total').textContent=Object.values(s.votes||{}).reduce((a,b)=>a+b,0); }, POLL_INTERVAL);
+}
+function stopPresenterPolling() { clearInterval(presenterPollTimer); }
+
+function refreshPresenterLivePanel() {
+  const s=getSession();
+  if(!s.question||!presenterUnlocked) return;
+  document.getElementById('build-panel').style.display='none';
+  document.getElementById('live-panel').style.display='block';
+  document.getElementById('live-q-text').textContent=s.question.text;
+  if(s.revealed){ document.getElementById('hidden-results-panel').style.display='none'; document.getElementById('bars-container').style.display='block'; renderBars(); }
+  else { document.getElementById('hidden-results-panel').style.display='block'; document.getElementById('bars-container').style.display='none'; }
+  if(!s.open){ const b=document.getElementById('status-badge'); if(b){ b.className='badge-closed'; b.innerHTML='⏹ CLOSED'; } document.getElementById('close-btn').style.display='none'; }
+  startPresenterPolling();
+}
+
+// ════════════════════════════════
+//  STUDENT JOIN
+// ════════════════════════════════
+function joinClass() {
+  const name=document.getElementById('student-name').value.trim();
+  const code=document.getElementById('student-code').value.trim();
+  if(!name){ toast('Please enter your name.'); return; }
+  if(code.length!==4){ toast('Please enter the 4-digit room code.'); return; }
+  // verify code matches session
+  const s=getSession();
+  if(s.roomCode && s.roomCode!==code){ toast('Wrong room code. Check with your instructor.'); return; }
+  studentName=name; studentCode=code; studentVoted=false; studentAnswer=null;
+  document.getElementById('student-join-panel').style.display='none';
+  refreshStudentView();
+  startStudentPolling();
+}
+
+// ════════════════════════════════
+//  STUDENT POLLING
+// ════════════════════════════════
+function startStudentPolling() {
+  stopStudentPolling();
+  if(!studentName) return;
+  pollTimer=setInterval(refreshStudentView, POLL_INTERVAL);
+}
+function stopStudentPolling() { clearInterval(pollTimer); }
+
+// ════════════════════════════════
+//  STUDENT VIEW REFRESH
+// ════════════════════════════════
+function refreshStudentView() {
+  if(!studentName) return;
+  const s=getSession();
+  const q=s.question;
+
+  document.getElementById('student-waiting').style.display='none';
+  document.getElementById('student-question').style.display='none';
+  document.getElementById('student-voted').style.display='none';
+
+  if(!q||!s.open){ document.getElementById('student-waiting').style.display='block'; return; }
+
+  if(studentVoted){
+    document.getElementById('student-voted').style.display='block';
+    const revealedDiv=document.getElementById('student-revealed');
+    if(s.revealed){
+      revealedDiv.style.display='block';
+      renderStudentBars(s);
+    } else {
+      revealedDiv.style.display='none';
+    }
+    return;
+  }
+
+  document.getElementById('s-q-text').textContent=q.text;
+  const choicesEl=document.getElementById('s-choices');
+  choicesEl.innerHTML='';
+  q.options.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.className='choice-btn';
+    btn.innerHTML=`<div class="option-letter opt-${opt.letter}" style="width:30px;height:30px">${opt.letter}</div> ${opt.text}`;
+    btn.onclick=()=>submitAnswer(opt.letter);
+    choicesEl.appendChild(btn);
+  });
+  document.getElementById('student-question').style.display='block';
+}
+
+// ════════════════════════════════
+//  SUBMIT ANSWER
+// ════════════════════════════════
+function submitAnswer(letter) {
+  const s=getSession();
+  if(!s.question||!s.open||studentVoted) return;
+  s.votes=s.votes||{};
+  s.votes[letter]=(s.votes[letter]||0)+1;
+  setSession(s);
+  studentVoted=true; studentAnswer=letter;
+  refreshStudentView();
+  toast('Answer submitted! ✓');
+}
+
+// ════════════════════════════════
+//  STUDENT RESULTS BARS
+// ════════════════════════════════
+function renderStudentBars(s) {
+  const votes=s.votes||{}, total=Object.values(votes).reduce((a,b)=>a+b,0);
+  const container=document.getElementById('student-bars');
+  container.innerHTML='';
+  s.question.options.forEach(opt=>{
+    const count=votes[opt.letter]||0, pct=total>0?Math.round((count/total)*100):0;
+    const isCorrect=s.question.correctAnswer===opt.letter, color=COLORS[opt.letter];
+    const isMyAnswer=studentAnswer===opt.letter;
+    const wrap=document.createElement('div');
+    wrap.className='bar-wrap'+(isCorrect?' correct':'');
+    wrap.innerHTML=`
+      <div class="bar-label-row">
+        <div class="bar-letter-text">
+          <div class="option-letter opt-${opt.letter}" style="width:26px;height:26px;font-size:0.78rem">${opt.letter}</div>
+          <span>${opt.text}</span>
+          ${isCorrect?'<span class="tag-correct">✓ Correct</span>':''}
+          ${isMyAnswer&&!isCorrect?'<span style="font-size:0.7rem;padding:2px 8px;border-radius:20px;background:#f0507022;color:var(--accent3)">Your answer</span>':''}
+          ${isMyAnswer&&isCorrect?'<span style="font-size:0.7rem;padding:2px 8px;border-radius:20px;background:#4ff0b022;color:var(--accent2)">✓ Your answer</span>':''}
+        </div>
+        <div class="bar-pct" style="color:${color}">${pct}%</div>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${color}">${count>0?count+' vote'+(count>1?'s':''):''}</div>
+      </div>`;
+    container.appendChild(wrap);
+  });
+}
+
+// ════════════════════════════════
+//  SAMPLE QUESTIONS
+// ════════════════════════════════
+const SAMPLES=[
+  { text:"Which of the following best describes the role of the mitochondria in a cell?", options:[{letter:'A',text:'Controls cell division'},{letter:'B',text:'Produces energy (ATP) through cellular respiration'},{letter:'C',text:'Synthesizes proteins for the cell'},{letter:'D',text:'Transports materials in and out of the nucleus'}], correctAnswer:'B' },
+  { text:"What is the primary purpose of the peer review process in scientific research?", options:[{letter:'A',text:'To speed up publication of research papers'},{letter:'B',text:'To ensure findings are reviewed by experts before publication'},{letter:'C',text:'To allow the public to vote on which studies are valid'},{letter:'D',text:'To give funding agencies final approval of results'}], correctAnswer:'B' },
+  { text:"In economics, what happens to demand when price increases, all else equal?", options:[{letter:'A',text:'Demand increases'},{letter:'B',text:'Demand stays the same'},{letter:'C',text:'Demand decreases'},{letter:'D',text:'Supply increases to compensate'}], correctAnswer:'C' },
+  { text:"Which OSI model layer is responsible for routing packets between networks?", options:[{letter:'A',text:'Data Link Layer'},{letter:'B',text:'Transport Layer'},{letter:'C',text:'Network Layer'},{letter:'D',text:'Session Layer'}], correctAnswer:'C' },
+  { text:"Which study design provides the strongest evidence for testing a new drug?", options:[{letter:'A',text:'Case study of one patient who responded well'},{letter:'B',text:'Survey asking patients if they feel better'},{letter:'C',text:'Randomized controlled trial with a placebo group'},{letter:'D',text:'Observational study with no control group'}], correctAnswer:'C' }
+];
+
+function toggleSamples() {
+  samplesVisible=!samplesVisible;
+  const panel=document.getElementById('samples-panel');
+  panel.style.display=samplesVisible?'block':'none';
+  if(samplesVisible) renderSamples();
+}
+
+function renderSamples() {
+  document.getElementById('samples-list').innerHTML=SAMPLES.map((s,i)=>`
+    <div class="sample-item" onclick="loadSample(${i})">
+      <div class="sample-num">Question ${i+1}</div>
+      <div class="sample-q">${s.text}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${s.options.map(o=>`<span style="font-size:0.75rem;padding:2px 9px;border-radius:6px;background:${COLORS[o.letter]}22;color:${COLORS[o.letter]}">${o.letter}: ${o.text}</span>`).join('')}
+      </div>
+      ${s.correctAnswer?`<div style="font-size:0.75rem;color:var(--accent2);margin-top:6px">✓ Answer: ${s.correctAnswer}</div>`:''}
+    </div>`).join('');
+}
+
+function loadSample(i) {
+  const s=SAMPLES[i];
+  document.getElementById('q-text').value=s.text;
+  ['opt-a','opt-b','opt-c','opt-d'].forEach((id,j)=>{ document.getElementById(id).value=s.options[j]?s.options[j].text:''; });
+  setCorrect(s.correctAnswer||null);
+  document.getElementById('samples-panel').style.display='none';
+  samplesVisible=false;
+  toast('Question loaded! Hit Launch when ready.');
+}
+
+// ════════════════════════════════
+//  HISTORY
+// ════════════════════════════════
+function renderHistory() {
+  const el=document.getElementById('history-list');
+  if(!history.length){ el.innerHTML='<div class="empty-state">No past questions yet.</div>'; return; }
+  el.innerHTML=history.map(q=>{
+    const topOpt=q.options.reduce((a,b)=>(q.votes[b.letter]||0)>(q.votes[a.letter]||0)?b:a,q.options[0]);
+    const topPct=q.total>0?Math.round(((q.votes[topOpt.letter]||0)/q.total)*100):0;
+    return `<div class="history-item">
+      <div>
+        <div class="hi-q">${q.text}</div>
+        <div class="hi-meta">${q.total} response${q.total!==1?'s':''} · ${q.timestamp} · Top: ${topOpt.letter} (${topPct}%)${q.correctAnswer?' · Correct: '+q.correctAnswer:''}</div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          ${q.options.map(o=>{const pct=q.total>0?Math.round(((q.votes[o.letter]||0)/q.total)*100):0;return`<span style="font-size:0.78rem;padding:3px 10px;border-radius:6px;background:${COLORS[o.letter]}22;color:${COLORS[o.letter]}">${o.letter}: ${pct}%</span>`;}).join('')}
+        </div>
+      </div>
+      <div class="hi-votes">${q.total}</div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════
+//  TOAST
+// ════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// Shake animation
+const style=document.createElement('style');
+style.textContent=`@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}60%{transform:translateX(8px)}80%{transform:translateX(-4px)}}`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
